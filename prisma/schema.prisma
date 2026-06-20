@@ -1,0 +1,183 @@
+// AutoScan — Vehicle Intelligence Platform
+// ---------------------------------------------------------------------------
+// Datasource: SQLite for zero-config local development (the entire app runs
+// with `npm run db:reset && npm run dev`, no external services required).
+//
+// PRODUCTION (Postgres / Supabase): change `provider` to "postgresql" and set
+// DATABASE_URL to your connection string. That is the ONLY change required —
+// every model below is provider-agnostic (no SQLite-only features are used).
+// When on Postgres you may additionally promote the documented String "enums"
+// (see lib/constants.ts) to native Prisma `enum`s for stricter DB constraints.
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// --- Access control ---------------------------------------------------------
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  role      String   @default("viewer") // viewer | operator | manager | administrator
+  createdAt DateTime @default(now())
+}
+
+// --- Master vehicle record --------------------------------------------------
+model Vehicle {
+  id              String   @id @default(cuid())
+  make            String
+  model           String
+  year            Int
+  trim            String?
+  generation      String?
+  bodyStyle       String?
+  horsepower      Int?
+  torque          Int?
+  engine          String?
+  transmission    String?
+  drivetrain      String? // FWD | RWD | AWD | 4WD
+  fuelType        String? // Gasoline | Diesel | Hybrid | Electric | Plug-in Hybrid
+  weight          Int? // lbs
+  length          Float? // in
+  width           Float? // in
+  height          Float? // in
+  wheelbase       Float? // in
+  msrp            Int? // USD
+  vin             String?  @unique
+  rarityScore     Int      @default(50) // 1..100
+  vehicleCategory String? // Economy | Sedan | SUV | Truck | Sports | Luxury | Hypercar | EV | Classic
+  aiConfidence    Float    @default(0.9) // 0..1, latest identification confidence
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  scans         Scan[]
+  images        VehicleImage[]
+  damages       Damage[]
+  modifications Modification[]
+
+  @@index([make])
+  @@index([model])
+  @@index([year])
+  @@index([rarityScore])
+  @@index([vehicleCategory])
+}
+
+// --- A single scan event (one per rover/manual capture) ---------------------
+model Scan {
+  id              String   @id @default(cuid())
+  vehicleId       String
+  vehicle         Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  scanTimestamp   DateTime @default(now())
+  scannerSource   String   @default("rover") // rover | mobile | kiosk | manual | api
+  scannerVersion  String   @default("rover-os 1.0.0")
+  location        String? // human-readable site label
+  latitude        Float?
+  longitude       Float?
+  confidenceScore Float    @default(0.9) // 0..1
+  scanDuration    Float    @default(0) // seconds
+  imageCount      Int      @default(0)
+  notes           String?
+
+  damages       Damage[]
+  modifications Modification[]
+  images        VehicleImage[]
+
+  @@index([vehicleId])
+  @@index([scanTimestamp])
+  @@index([scannerSource])
+}
+
+// --- Damage findings --------------------------------------------------------
+model Damage {
+  id             String   @id @default(cuid())
+  scanId         String
+  scan           Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  vehicleId      String
+  vehicle        Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  type           String // see DAMAGE_TYPES in lib/constants.ts
+  location       String // panel/zone label, e.g. "front_bumper"
+  view           String   @default("front") // front | rear | left | right | top
+  posX           Float    @default(0.5) // 0..1 marker position within the view
+  posY           Float    @default(0.5)
+  severity       String   @default("minor") // minor | moderate | severe | critical
+  confidence     Float    @default(0.9)
+  description    String?
+  imageReference String?
+  createdAt      DateTime @default(now())
+
+  @@index([vehicleId])
+  @@index([scanId])
+  @@index([type])
+  @@index([severity])
+}
+
+// --- Modification findings --------------------------------------------------
+model Modification {
+  id          String   @id @default(cuid())
+  scanId      String
+  scan        Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  vehicleId   String
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  type        String // see MOD_TYPES in lib/constants.ts
+  confidence  Float    @default(0.9)
+  description String?
+  imageRefs   String? // JSON-encoded string[] of image references
+  createdAt   DateTime @default(now())
+
+  @@index([vehicleId])
+  @@index([scanId])
+  @@index([type])
+}
+
+// --- Images (stored by canonical angle/category) ----------------------------
+model VehicleImage {
+  id        String   @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  scanId    String?
+  scan      Scan?    @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  category  String // front | rear | left | right | front_left | ... | detail | damage | modification
+  url       String? // real asset URL (Supabase Storage) when present
+  seed      String   @default("autoscan") // deterministic key for the generated placeholder
+  isPrimary Boolean  @default(false)
+  width     Int      @default(1600)
+  height    Int      @default(1066)
+  capturedAt DateTime @default(now())
+
+  @@index([vehicleId])
+  @@index([scanId])
+  @@index([category])
+}
+
+// --- Rover telemetry (powers the rover integration endpoints) ---------------
+model RoverTask {
+  id        String   @id @default(cuid())
+  type      String // scan_lot | return_to_base | recharge | survey | idle
+  status    String   @default("queued") // queued | active | complete | failed
+  site      String?
+  payload   String? // JSON-encoded task parameters
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+model RoverEvent {
+  id        String   @id @default(cuid())
+  kind      String // status | location | scan_upload | image_batch | error
+  message   String?
+  latitude  Float?
+  longitude Float?
+  battery   Float? // 0..1
+  payload   String? // JSON-encoded
+  createdAt DateTime @default(now())
+
+  @@index([kind])
+  @@index([createdAt])
+}

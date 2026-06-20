@@ -1,0 +1,305 @@
+@import "tailwindcss";
+
+/* ===========================================================================
+   AutoScan design system — "instrument cluster"
+   Carbon-black consoles, monospace telemetry readouts, semantic signal colors.
+   Color is meaning: cyan = system / AI, amber = rover / live, red = damage,
+   violet = modifications, green = operational. Fonts are system stacks (no
+   network fetch) so the app builds and runs fully offline.
+   =========================================================================== */
+
+@theme {
+  /* surfaces */
+  --color-carbon: #06080b;
+  --color-carbon-2: #090d12;
+  --color-panel: #0c1118;
+  --color-panel-2: #11171f;
+  --color-line: rgba(220, 235, 255, 0.07);
+  --color-line-2: rgba(220, 235, 255, 0.12);
+
+  /* ink */
+  --color-ink: #e7edf4;
+  --color-muted: #8a97a7;
+  --color-faint: #586675;
+
+  /* signals */
+  --color-signal: #2fe1ff; /* system / AI / brand */
+  --color-signal-dim: #1a8ba3;
+  --color-live: #ffb020; /* rover / live / warning */
+  --color-damage: #ff4d4d; /* damage / critical */
+  --color-mod: #a78bfa; /* modifications */
+  --color-ok: #2fe6a0; /* operational / online */
+  --color-gold: #f5c451; /* rarity */
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code",
+    "Roboto Mono", Menlo, Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+}
+
+/* ---- base ---------------------------------------------------------------- */
+* {
+  border-color: var(--color-line);
+}
+html {
+  color-scheme: dark;
+  scrollbar-color: var(--color-line-2) transparent;
+}
+body {
+  background: var(--color-carbon);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+/* ambient backdrop: faint engineering grid + radial glows */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(900px 500px at 78% -8%, rgba(47, 225, 255, 0.07), transparent 60%),
+    radial-gradient(800px 600px at -5% 12%, rgba(255, 176, 32, 0.05), transparent 55%),
+    linear-gradient(to bottom, #070a0e, #06080b 40%, #05070a);
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(var(--color-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(circle at 50% 0%, black, transparent 78%);
+  mask-image: radial-gradient(circle at 50% 0%, black, transparent 78%);
+}
+
+::selection {
+  background: rgba(47, 225, 255, 0.25);
+  color: #fff;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line-2);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(220, 235, 255, 0.22);
+  background-clip: padding-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---- components ---------------------------------------------------------- */
+@layer components {
+  /* monospace instrument label */
+  .mono-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-faint);
+    font-weight: 500;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  /* glass console panel */
+  .panel {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0)) ,
+      var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    backdrop-filter: blur(8px);
+  }
+  .panel-2 {
+    background: var(--color-panel-2);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  /* HUD corner brackets — the framing signature */
+  .hud {
+    position: relative;
+  }
+  .hud::before,
+  .hud::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--color-signal);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .hud::before {
+    top: -1px;
+    left: -1px;
+    border-right: 0;
+    border-bottom: 0;
+    border-top-left-radius: var(--radius-lg);
+  }
+  .hud::after {
+    bottom: -1px;
+    right: -1px;
+    border-left: 0;
+    border-top: 0;
+    border-bottom-right-radius: var(--radius-lg);
+  }
+
+  /* status pill */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--color-line-2);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: currentColor;
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  .dot-live {
+    animation: pulse-ring 1.8s ease-out infinite;
+  }
+
+  /* primary action */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid var(--color-line-2);
+    color: var(--color-ink);
+    background: var(--color-panel-2);
+    transition: all 0.15s ease;
+    cursor: pointer;
+  }
+  .btn:hover {
+    border-color: var(--color-signal-dim);
+    background: #141c25;
+  }
+  .btn-primary {
+    background: linear-gradient(180deg, #2fe1ff, #16b9d6);
+    color: #04222a;
+    border-color: transparent;
+    font-weight: 600;
+  }
+  .btn-primary:hover {
+    filter: brightness(1.08);
+    background: linear-gradient(180deg, #46e6ff, #19c2e0);
+  }
+
+  .input {
+    width: 100%;
+    background: var(--color-carbon-2);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    padding: 9px 12px;
+    color: var(--color-ink);
+    font-size: 13px;
+  }
+  .input::placeholder {
+    color: var(--color-faint);
+  }
+  .input:focus {
+    border-color: var(--color-signal-dim);
+    outline: none;
+  }
+
+  /* data row hover */
+  .rowx {
+    transition: background 0.12s ease;
+  }
+  .rowx:hover {
+    background: rgba(47, 225, 255, 0.04);
+  }
+
+  /* scan sweep accent (used on hero / loading) */
+  .scanbar {
+    position: relative;
+    overflow: hidden;
+  }
+  .scanbar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(47, 225, 255, 0.14),
+      transparent
+    );
+    transform: translateX(-100%);
+    animation: sweep 3.2s ease-in-out infinite;
+  }
+}
+
+/* ---- keyframes ----------------------------------------------------------- */
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 currentColor;
+    opacity: 1;
+  }
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+    opacity: 0.85;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    opacity: 1;
+  }
+}
+@keyframes sweep {
+  0% { transform: translateX(-100%); }
+  55%, 100% { transform: translateX(100%); }
+}
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+.spin-slow { animation: spin-slow 9s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
