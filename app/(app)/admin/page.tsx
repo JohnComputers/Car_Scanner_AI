@@ -1,14 +1,11 @@
-import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel, SectionLabel, Pill } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { getCurrentUser } from "@/lib/auth";
 import { DEMO_USERS } from "@/lib/users";
-import { ROLE_LABEL, ROLE_RANK } from "@/lib/constants";
+import { ROLE_LABEL } from "@/lib/constants";
 import { fmtDate } from "@/lib/format";
 import { getStats } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
 
 const ROLE_TONE: Record<string, string> = {
   administrator: "var(--color-damage)",
@@ -25,10 +22,7 @@ const SERVICES = [
   { name: "Primary Database", status: "demo", detail: "In-memory (Prisma in prod)" },
 ];
 
-export default async function AdminPage() {
-  const user = await getCurrentUser();
-  if (ROLE_RANK[user.role] < ROLE_RANK.administrator) redirect("/403?from=/admin&need=administrator");
-
+export default function AdminPage() {
   const stats = getStats();
   const roleCounts = DEMO_USERS.reduce<Record<string, number>>((a, u) => {
     a[u.role] = (a[u.role] ?? 0) + 1;

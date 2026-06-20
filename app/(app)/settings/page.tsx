@@ -1,24 +1,18 @@
-import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel, SectionLabel, Pill, KV } from "@/components/ui";
 import { Toggle, RangeRow } from "@/components/SettingsControls";
+import { RolePill } from "@/components/RolePill";
 import { Icon } from "@/components/Icon";
-import { getCurrentUser } from "@/lib/auth";
-import { ROLE_LABEL, ROLE_RANK } from "@/lib/constants";
 
-export const dynamic = "force-dynamic";
 
-export default async function SettingsPage() {
-  const user = await getCurrentUser();
-  if (ROLE_RANK[user.role] < ROLE_RANK.operator) redirect("/403?from=/settings&need=operator");
-
+export default function SettingsPage() {
   return (
     <div>
       <PageHeader
         eyebrow="Configuration"
         title="System Settings"
         subtitle="Detection thresholds, AI inference layer, and rover integration parameters."
-        actions={<Pill tone="signal">{ROLE_LABEL[user.role]}</Pill>}
+        actions={<RolePill />}
       />
       <p className="mono-label mb-4 -mt-2">Demo configuration — values are session-local and not persisted.</p>
 

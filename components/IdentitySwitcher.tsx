@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 import { DEMO_USERS } from "@/lib/users";
 import { ROLE_LABEL } from "@/lib/constants";
+import { setStoredUserId } from "@/lib/session";
 import type { User } from "@/lib/types";
 import { Icon } from "./Icon";
 
@@ -17,7 +17,6 @@ const ROLE_TONE: Record<string, string> = {
 export function IdentitySwitcher({ current }: { current: User }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const pathname = usePathname();
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -26,6 +25,12 @@ export function IdentitySwitcher({ current }: { current: User }) {
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
+
+  function actAs(id: string) {
+    setStoredUserId(id);
+    // Reload so the shell, nav, and route guards re-evaluate against the new role.
+    window.location.reload();
+  }
 
   const initials = current.name
     .split(" ")
@@ -41,10 +46,7 @@ export function IdentitySwitcher({ current }: { current: User }) {
       >
         <span
           className="grid h-7 w-7 place-items-center rounded-md text-[11px] font-semibold"
-          style={{
-            color: ROLE_TONE[current.role],
-            background: `color-mix(in srgb, ${ROLE_TONE[current.role]} 16%, transparent)`,
-          }}
+          style={{ color: ROLE_TONE[current.role], background: `color-mix(in srgb, ${ROLE_TONE[current.role]} 16%, transparent)` }}
         >
           {initials}
         </span>
@@ -59,30 +61,25 @@ export function IdentitySwitcher({ current }: { current: User }) {
         <div className="panel absolute right-0 top-12 z-50 w-64 p-1.5 shadow-2xl">
           <div className="px-2.5 py-2">
             <span className="mono-label">Act as identity</span>
-            <p className="mt-1 text-[11px] text-faint">
-              Demo RBAC — switch roles to see route protection.
-            </p>
+            <p className="mt-1 text-[11px] text-faint">Demo RBAC — switch roles to see route protection.</p>
           </div>
           {DEMO_USERS.map((u) => {
             const active = u.id === current.id;
             return (
-              <a
+              <button
                 key={u.id}
-                href={`/api/auth/act-as?u=${u.id}&next=${encodeURIComponent(pathname)}`}
-                className="rowx flex items-center justify-between gap-2 rounded-md px-2.5 py-2"
+                onClick={() => actAs(u.id)}
+                className="rowx flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left"
               >
                 <span className="flex items-center gap-2.5">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ background: ROLE_TONE[u.role] }}
-                  />
+                  <span className="h-2 w-2 rounded-full" style={{ background: ROLE_TONE[u.role] }} />
                   <span>
                     <span className="block text-xs text-ink">{u.name}</span>
                     <span className="mono-label block">{ROLE_LABEL[u.role]}</span>
                   </span>
                 </span>
                 {active && <Icon name="Check" size={14} className="text-signal" />}
-              </a>
+              </button>
             );
           })}
         </div>

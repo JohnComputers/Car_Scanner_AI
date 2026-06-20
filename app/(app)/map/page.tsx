@@ -3,7 +3,6 @@ import { Pill } from "@/components/ui";
 import { SiteMap } from "@/components/SiteMap";
 import { getRoverTasks, getSiteClusters } from "@/lib/data";
 
-export const dynamic = "force-dynamic";
 
 export default function MapPage() {
   const clusters = getSiteClusters();

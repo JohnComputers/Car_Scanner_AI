@@ -4,11 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV, ROLE_RANK } from "@/lib/constants";
-import type { User } from "@/lib/types";
+import type { Role } from "@/lib/types";
 import { cn } from "@/lib/format";
+import { useCurrentUser } from "@/lib/session";
 import { Icon } from "./Icon";
 import { GlobalSearch } from "./GlobalSearch";
 import { IdentitySwitcher } from "./IdentitySwitcher";
+import { Forbidden } from "./Forbidden";
 
 function Logo() {
   return (
@@ -37,7 +39,7 @@ function Brand() {
   );
 }
 
-function NavList({ role, onNavigate }: { role: User["role"]; onNavigate?: () => void }) {
+function NavList({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
   const pathname = usePathname();
   const items = NAV.filter((n) => ROLE_RANK[role] >= ROLE_RANK[n.minRole]);
   return (
@@ -54,18 +56,10 @@ function NavList({ role, onNavigate }: { role: User["role"]; onNavigate?: () => 
               active ? "bg-signal/10 text-ink" : "text-muted hover:bg-white/[0.03] hover:text-ink"
             )}
           >
-            {active && (
-              <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-signal" />
-            )}
-            <Icon
-              name={item.icon}
-              size={17}
-              className={active ? "text-signal" : "text-faint group-hover:text-muted"}
-            />
+            {active && <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-signal" />}
+            <Icon name={item.icon} size={17} className={active ? "text-signal" : "text-faint group-hover:text-muted"} />
             <span className="flex-1">{item.label}</span>
-            {item.badge === "live" && (
-              <span className="dot dot-live" style={{ background: "var(--color-live)" }} />
-            )}
+            {item.badge === "live" && <span className="dot dot-live" style={{ background: "var(--color-live)" }} />}
           </Link>
         );
       })}
@@ -100,20 +94,37 @@ function RoverStatus({ taskLabel }: { taskLabel: string }) {
   );
 }
 
-export function AppShell({
-  user,
-  roverTaskLabel,
-  children,
-}: {
-  user: User;
-  roverTaskLabel: string;
-  children: React.ReactNode;
-}) {
+function needForPath(pathname: string): Role | null {
+  if (pathname.startsWith("/admin")) return "administrator";
+  if (pathname.startsWith("/settings")) return "operator";
+  return null;
+}
+
+export function AppShell({ roverTaskLabel, children }: { roverTaskLabel: string; children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, mounted } = useCurrentUser();
+  const pathname = usePathname();
+  const need = needForPath(pathname);
+
+  // Client-side route guard (replaces server middleware on the static host).
+  let content: React.ReactNode = children;
+  if (need) {
+    if (!mounted) {
+      content = (
+        <div className="grid min-h-[60vh] place-items-center">
+          <span className="mono-label flex items-center gap-2">
+            <span className="dot dot-live" style={{ background: "var(--color-signal)" }} />
+            Verifying access…
+          </span>
+        </div>
+      );
+    } else if (ROLE_RANK[user.role] < ROLE_RANK[need]) {
+      content = <Forbidden need={need} from={pathname} />;
+    }
+  }
 
   return (
     <div className="flex min-h-screen">
-      {/* desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-line bg-carbon-2/60 p-4 backdrop-blur lg:flex">
         <Brand />
         <div className="mono-label mt-6 px-3">Operations</div>
@@ -123,7 +134,6 @@ export function AppShell({
         <RoverStatus taskLabel={roverTaskLabel} />
       </aside>
 
-      {/* mobile drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
@@ -142,14 +152,9 @@ export function AppShell({
         </div>
       )}
 
-      {/* main */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-line bg-carbon/80 px-4 py-2.5 backdrop-blur-md">
-          <button
-            onClick={() => setMobileOpen(true)}
-            className="rounded-md p-1.5 text-muted hover:text-ink lg:hidden"
-            aria-label="Open navigation"
-          >
+          <button onClick={() => setMobileOpen(true)} className="rounded-md p-1.5 text-muted hover:text-ink lg:hidden" aria-label="Open navigation">
             <Icon name="Menu" size={18} />
           </button>
           <div className="lg:hidden">
@@ -164,7 +169,7 @@ export function AppShell({
             <IdentitySwitcher current={user} />
           </div>
         </header>
-        <main className="min-w-0 flex-1 p-4 sm:p-6">{children}</main>
+        <main className="min-w-0 flex-1 p-4 sm:p-6">{content}</main>
       </div>
     </div>
   );

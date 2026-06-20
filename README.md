@@ -1,27 +1,49 @@
 # AutoScan — Vehicle Intelligence Platform
 
-A rover-driven vehicle intelligence platform. Rovers (and mobile/kiosk/API sources) capture vehicles in the field; AI identifies the make, model, year and trim, detects **damage** and **modifications**, estimates dimensions, and scores **rarity** — all surfaced through a real-time operations console with a motorsport-grade instrument-cluster aesthetic.
+A rover-driven vehicle intelligence platform. Rovers (and mobile/kiosk/API sources) capture vehicles in the field; AI identifies make, model, year and trim, detects **damage** and **modifications**, estimates dimensions, and scores **rarity** — surfaced through a real-time operations console with a motorsport instrument-cluster aesthetic.
 
-The app boots **fully populated** with a deterministic dataset of **500 vehicles, 5,000 scans, ~500 damage findings, ~300 modifications, and ~5,700 capture images** across 12 Florida deployment sites — no setup, no external services, no API keys.
+This build is configured as a **fully static export** that deploys to **GitHub Pages** (no server, no database, no API keys). It boots **fully populated** with a deterministic dataset of **500 vehicles, 5,000 scans, ~500 damage findings, ~300 modifications, and ~5,700 capture images** across 12 Florida deployment sites.
 
 ---
 
-## Quick start (zero-config demo)
+## Deploy to GitHub Pages
+
+A workflow is included at `.github/workflows/deploy.yml`. To go live:
+
+1. Push this repo to GitHub.
+2. **Settings → Pages → Build and deployment → Source: "GitHub Actions".**
+3. Push to `main` (or run the workflow manually). It builds the static export and deploys it.
+
+That's all. The site URL appears in the workflow's **deploy** step and under Settings → Pages.
+
+**Base path is automatic.** GitHub project sites are served from `https://<user>.github.io/<repo>/`, so the app must be built with that sub-path baked in. The workflow derives it from the repo name and injects `NEXT_PUBLIC_BASE_PATH=/<repo>` at build time. For a **user/org site** (`<user>.github.io`) or a **custom domain**, it auto-resolves to an empty base path — no change needed.
+
+---
+
+## Quick start (local dev)
 
 ```bash
 npm install --legacy-peer-deps
 npm run dev
 ```
 
-Open <http://localhost:3000>. That's it — the dashboard is immediately populated. No database, no `.env` edits, no seeding required for the demo.
+Open <http://localhost:3000>. Fully populated immediately — no setup.
 
 > `--legacy-peer-deps` is used because the project tracks the latest React 19 / Next 16 line where some peer ranges still lag.
 
-### Production build
+### Preview the production static build locally
 
 ```bash
-npm run build
-npm start
+npm run build          # emits ./out (static site)
+npx serve out          # or any static file server
+```
+
+If you build **with** a base path (e.g. testing the Pages scenario), serve it under that sub-path so asset URLs resolve:
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/autoscan npm run build
+mkdir -p site/autoscan && cp -r out/. site/autoscan/ && npx serve site
+# visit http://localhost:3000/autoscan/
 ```
 
 ---
@@ -30,128 +52,72 @@ npm start
 
 | Area | Highlights |
 | --- | --- |
-| **Dashboard** | 8 live metrics, 30-day scan-volume trend, category mix, manufacturer / damage / modification rankings, recent-scan feed, rarest finds, fleet value |
+| **Dashboard** | 8 metrics, 30-day scan-volume trend, category mix, manufacturer / damage / modification rankings, recent-scan feed, rarest finds, fleet value |
 | **Vehicles** | URL-driven faceted filtering (make, category, drivetrain, fuel, year range, HP, rarity, damage/mods, sort) + pagination |
-| **Vehicle profile** | Hero identity card, full spec sheet, capture gallery with fullscreen + zoom, **interactive 5-view damage blueprint**, modifications, rarity framework breakdown, AI confidence trend, complete scan history |
+| **Vehicle profile** | Hero identity card, full spec sheet, capture gallery with fullscreen + zoom, **interactive 5-view damage blueprint**, modifications, rarity framework, AI confidence trend, complete scan history |
 | **Scans** | Searchable, source-filterable telemetry stream |
 | **Damage registry** | Findings-by-type + severity charts, filterable table |
 | **Modifications** | Distribution chart, filterable registry |
-| **Analytics** | Full aggregate suite — growth, composition, model-year distribution, damage/severity/mod breakdowns, most powerful, rarest |
+| **Analytics** | Growth, composition, model-year distribution, damage/severity/mod breakdowns, most powerful, rarest |
 | **Map** | Tactical site-cluster projection + live rover task feed |
 | **Settings** | Detection thresholds, AI inference-layer toggles, rover configuration *(operator+)* |
 | **Admin** | User access control, system status, danger zone *(administrator only)* |
 
 ### Signature UI — the damage blueprint
 
-The vehicle profile renders detected damage as markers on a schematic of the car across **front / rear / left / right / top** views. Markers are severity-coded, animated, and clickable; selecting one opens an inspector with the finding's type, severity, AI confidence, panel, and source scan.
+The vehicle profile renders detected damage as severity-coded markers on a schematic of the car across **front / rear / left / right / top** views. Markers are animated and clickable; selecting one opens an inspector with the finding's type, severity, AI confidence, panel, and source scan.
 
 ---
 
 ## Tech stack
 
-- **Next.js 16** (App Router, Turbopack) · **React 19** · **TypeScript**
-- **Tailwind CSS v4** (CSS-first `@theme` design tokens — no `tailwind.config.js`)
-- **Framer Motion** (entrance choreography) · **Recharts** (data viz) · **lucide-react** (icons)
-- **Prisma** (production schema + seed) · **PostgreSQL / Supabase** (production data + storage)
+- **Next.js 16** (App Router, Turbopack) · `output: "export"` · **React 19** · **TypeScript**
+- **Tailwind CSS v4** (CSS-first `@theme` tokens — no `tailwind.config.js`)
+- **Framer Motion** · **Recharts** · **lucide-react**
 - Pure-SVG, deterministic vehicle "scan plate" placeholders (no external image dependencies)
 
 ---
 
-## Architecture
+## How the static build is structured
+
+Static hosting has no request-time server, so the app renders two ways:
+
+- **Pre-rendered at build (SSG).** Dashboard, analytics, map, and every **vehicle profile** are server components rendered at build time with the dataset baked into HTML. `vehicles/[id]` uses `generateStaticParams()` to emit a page for **all 500 vehicles**, so deep links and refreshes work on a static host.
+- **Rendered in the browser.** The filterable list pages (vehicles, scans, damage, modifications) read query params with `useSearchParams()` and compute results client-side from the same in-memory engine — because a static page can't read the URL's query string at build time. Global search runs client-side too.
 
 ```
 app/
-  (app)/                 # authenticated shell (sidebar + topbar) wraps every page
-    dashboard/ vehicles/ vehicles/[id]/ scans/ damage/
-    modifications/ analytics/ map/ settings/ admin/ 403/
-  api/
-    vehicle-identification/  damage-detection/  modification-detection/
-    vehicle-measurement/  vehicle-scan/         # AI inference layer (mock)
-    rover/ upload-scan|status|location|images|tasks   # rover integration (sim)
-    search/  auth/act-as/
-components/              # design-system + feature components
+  (app)/  dashboard/ vehicles/ vehicles/[id]/ scans/ damage/
+          modifications/ analytics/ map/ settings/ admin/ 403/
+components/             # design system + feature components (AppShell, DamageBlueprint, charts, …)
 lib/
-  data/
-    generate.ts          # deterministic dataset generator (single source of truth)
-    store.ts             # in-memory query/aggregation engine (demo default)
-    index.ts             # <- the data API the app imports (swap point)
-  server/
-    db.ts                # Prisma client singleton            (production)
-    prisma-source.ts     # Prisma implementation of the store surface (production)
-  types.ts  constants.ts  format.ts  users.ts  auth.ts
-middleware.ts            # role-based route protection
-prisma/
-  schema.prisma          # full relational model
-  seed.ts                # loads the SAME dataset into a real DB
+  data/  generate.ts    # deterministic dataset generator (single source of truth)
+         store.ts       # in-memory query/aggregation engine
+         index.ts       # the data API the app imports
+  integrations.ts       # AI + rover layer (client-callable stubs; see below)
+  session.ts            # client identity (localStorage) + useCurrentUser()
+  types.ts constants.ts format.ts users.ts
+public/.nojekyll        # so GitHub Pages serves the _next/ asset directory
+.github/workflows/deploy.yml
+prisma/  schema.prisma  seed.ts   # OPTIONAL server-variant reference (not used by the static build)
+lib/server/  db.ts  prisma-source.ts
 ```
 
-### The data layer is swappable by design
+### AI + rover integration layer
 
-Every page imports data exclusively from **`lib/data/index.ts`**. By default that re-exports the in-memory `store.ts`, which is generated deterministically at process start — so the app is fully functional, fast, and reproducible with zero infrastructure. The Prisma implementation (`lib/server/prisma-source.ts`) mirrors the exact same function surface for production.
+Stable contracts live in **`lib/integrations.ts`** as client-callable functions returning realistic mock payloads — `identifyVehicle`, `detectDamage`, `detectModifications`, `measureVehicle`, `runVehicleScan`, `roverStatus`, `roverLocation`, `roverTasks`. Swap each body for a real model/device call when you put a backend behind the app; the response shapes are what the UI consumes. (In a server deployment these become API routes — the shapes are identical.)
 
----
+### Access control (demo RBAC)
 
-## Switching to PostgreSQL / Supabase
+Roles, ascending: **viewer → operator → manager → administrator**. Navigation is filtered by role, and a **client-side route guard** in `AppShell` gates `/settings` (operator+) and `/admin` (administrator), showing a 403 view otherwise. The acting identity is stored in `localStorage`; use the **identity switcher** (top-right) to act as any of the four demo identities.
 
-The demo runs in-memory; here's the full path to a real database.
-
-1. **Point the schema at Postgres.** In `prisma/schema.prisma` change:
-   ```prisma
-   datasource db {
-     provider = "postgresql"   // was "sqlite"
-     url      = env("DATABASE_URL")
-   }
-   ```
-2. **Set the connection string** in `.env`:
-   ```
-   DATABASE_URL="postgresql://user:pass@host:5432/autoscan"
-   ```
-3. **Generate, migrate, and seed** (loads the identical 500-vehicle dataset):
-   ```bash
-   npm run db:generate
-   npm run db:push
-   npm run db:seed          # or: npm run db:reset
-   ```
-4. **Activate the Prisma source** — in `lib/data/index.ts`:
-   ```ts
-   export * from "../server/prisma-source";   // instead of "./store"
-   ```
-5. **Await the data calls.** Database access is asynchronous, so the data functions become `Promise`-returning. Update the call sites to `await` in the server components under `app/(app)/*` (they are the only call sites). The function names and return shapes are otherwise identical.
-6. **Images -> Supabase Storage.** The image model already carries a `url` field; populate it with Supabase public URLs and the `VehicleImagePlate` component renders the real asset automatically (falling back to the generated plate when `url` is null).
-
-> The SQLite default keeps local onboarding to a single command. Because no SQLite-only features are used, the Postgres switch is the provider line above plus the connection string.
+> This is demonstration RBAC only. On a static host the page HTML is publicly served, so a determined user could fetch a protected route's static HTML directly. **Real authorization requires a backend** (the guard is a UX gate, not a security boundary).
 
 ---
 
-## AI integration layer
+## Optional: server-backed variant
 
-Five POST endpoints expose a stable contract and currently return realistic **mock** payloads. Swap the body of each for a call to your vision model — the response shape is what the rest of the platform consumes.
-
-| Endpoint | Purpose |
-| --- | --- |
-| `POST /api/vehicle-identification` | make / model / year / trim + ranked candidates |
-| `POST /api/damage-detection` | localized damage with normalized bounding boxes + severity |
-| `POST /api/modification-detection` | detected aftermarket modifications |
-| `POST /api/vehicle-measurement` | photogrammetric dimension estimates |
-| `POST /api/vehicle-scan` | orchestrator running all four over a capture set |
-
-## Rover integration layer
-
-| Endpoint | Purpose |
-| --- | --- |
-| `POST /api/rover/upload-scan` | rover submits a completed capture for processing |
-| `GET /api/rover/status` | fleet status (state, battery, GNSS, firmware) |
-| `GET / POST /api/rover/location` | last-known position / push an update |
-| `POST /api/rover/images` | register a captured image batch (-> Supabase Storage) |
-| `GET /api/rover/tasks` | the rover task queue |
-
----
-
-## Access control (demo RBAC)
-
-Roles, ascending: **viewer -> operator -> manager -> administrator**. Navigation is filtered by role, and `middleware.ts` protects `/settings` (operator+) and `/admin` (administrator) — under-privileged access is redirected to a `403` page.
-
-The app opens as an administrator so everything is visible. Use the **identity switcher** (top-right) to act as any of the four demo identities and watch the navigation and route guards respond. In production this layer is replaced by NextAuth — `getCurrentUser()` in `lib/auth.ts` is the single seam.
+The `prisma/` schema + seed and `lib/server/` (Prisma client + a `prisma-source.ts` that mirrors the in-memory query surface) are included as a **reference** for running AutoScan against PostgreSQL/Supabase on a Node host. They are **not used by the static Pages build** (which has no server). Going that route means removing `output: "export"`, restoring API routes/middleware for the integration + auth layers, and awaiting the now-async data calls. The deterministic generator feeds both paths, so the data is identical.
 
 ---
 
@@ -159,14 +125,13 @@ The app opens as an administrator so everything is visible. Use the **identity s
 
 In the spirit of full transparency:
 
-- **In-memory data source is the shipped default.** The brief asked for an app that "feels fully populated on first launch" with mock data initially. Rather than ship a Prisma app that can't render until a database is provisioned, the running app uses a deterministic, fully-typed in-memory engine, and the **complete Prisma schema + seed + Prisma data source are included** as the production path (above). Both are driven by the *same* generator, so they produce identical data.
-- **Data layer is synchronous** (in-memory). Moving to Prisma makes it asynchronous; the required change is awaiting the centralized data calls in `app/(app)/*` (documented above).
-- **SQLite in the schema by default**, with a one-line Postgres swap. String fields are used where the brief implies enums (and relations instead of scalar arrays) for clean cross-provider behavior; promoting them to native Prisma `enum`s on Postgres is noted inline in the schema.
-- **System font stacks** instead of `next/font/google`, so the build needs no network access to Google Fonts. Swapping in a web font is a one-file change in `app/layout.tsx`.
-- **Stylized "scan plate" vehicle imagery.** Captures are rendered as deterministic SVG plates (silhouette + HUD framing + data labels) — an honest placeholder, not fabricated photography. Real assets drop in via the image `url` field.
-- **Tactical SVG map** rather than a live basemap, to keep the demo dependency-free; production deployments wire `getSiteClusters()` into Mapbox / Leaflet.
-- **`middleware.ts`** triggers a Next 16 "use proxy instead" deprecation notice. It is retained because it is correct and functional today; it can be migrated to the new `proxy` convention when finalized.
+- **Static export is the shipped target.** To run on GitHub Pages the app was converted to `output: "export"`: API routes and middleware were removed, the integration layer moved to client functions (`lib/integrations.ts`), auth moved to client `localStorage` (`lib/session.ts`), and the four filterable list pages now render client-side (static pages can't read query params at build).
+- **RBAC is client-side** (demo only) — see the boxed note above.
+- **500 vehicle pages are pre-rendered.** Static hosts can't render dynamic routes on demand, so `generateStaticParams()` emits every vehicle page (this also makes the build's `out/` large — fine for Pages, which builds fresh and deploys the artifact; the repo ships source only).
+- **System font stacks** instead of `next/font/google`, so the build needs no network access to Google Fonts.
+- **Stylized "scan plate" vehicle imagery** — deterministic SVG plates (silhouette + HUD framing + data labels), an honest placeholder rather than fabricated photography. Real assets drop in via each image's `url` field.
+- **Tactical SVG map** rather than a live basemap, to keep the build dependency-free; wire `getSiteClusters()` into Mapbox / Leaflet for production.
 
 ---
 
-*Built as a single, self-contained Next.js project. The demo requires nothing but `npm install` and `npm run dev`.*
+*Static, self-contained, and deployable to GitHub Pages with a single push once Pages is set to the GitHub Actions source.*

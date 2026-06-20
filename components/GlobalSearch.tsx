@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { searchVehicles } from "@/lib/data";
 import type { VehicleSummary } from "@/lib/types";
 import { Icon } from "./Icon";
 import { CategoryTag } from "./ui";
@@ -11,28 +12,14 @@ export function GlobalSearch() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<VehicleSummary[]>([]);
-  const [loading, setLoading] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
   useEffect(() => {
-    const t = setTimeout(async () => {
-      if (q.trim().length < 1) {
-        setResults([]);
-        return;
-      }
-      setLoading(true);
-      try {
-        const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-        const data = await r.json();
-        setResults(data.vehicles ?? []);
-      } catch {
-        setResults([]);
-      } finally {
-        setLoading(false);
-      }
-    }, 180);
+    const t = setTimeout(() => {
+      setResults(q.trim().length >= 1 ? searchVehicles(q, 7) : []);
+    }, 140);
     return () => clearTimeout(t);
   }, [q]);
 
@@ -79,17 +66,12 @@ export function GlobalSearch() {
           className="w-full bg-transparent py-2 text-sm text-ink outline-none placeholder:text-faint"
           aria-label="Global search"
         />
-        <kbd className="hidden items-center gap-0.5 rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-faint sm:flex">
-          ⌘K
-        </kbd>
+        <kbd className="hidden items-center gap-0.5 rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-faint sm:flex">⌘K</kbd>
       </div>
 
       {open && q.trim().length > 0 && (
         <div className="panel absolute left-0 right-0 top-12 z-50 max-h-[60vh] overflow-auto p-1.5 shadow-2xl">
-          {loading && <div className="px-3 py-3 text-xs text-faint">Searching…</div>}
-          {!loading && results.length === 0 && (
-            <div className="px-3 py-3 text-xs text-faint">No vehicles match “{q}”.</div>
-          )}
+          {results.length === 0 && <div className="px-3 py-3 text-xs text-faint">No vehicles match “{q}”.</div>}
           {results.map((v) => (
             <Link
               key={v.id}

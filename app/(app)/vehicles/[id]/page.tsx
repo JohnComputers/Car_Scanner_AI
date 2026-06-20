@@ -7,10 +7,9 @@ import { DamageBlueprint } from "@/components/DamageBlueprint";
 import { Panel, SectionLabel, Pill, CategoryTag, RarityBadge, Meter, KV, Empty } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { fmtCurrency, fmtDate, fmtDateTime, fmtNumber, fmtPct, fmtRelative, titleCase } from "@/lib/format";
-import { getVehicle } from "@/lib/data";
+import { getVehicle, getVehicleIds } from "@/lib/data";
 import type { ModType } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
 
 const MOD_ICON: Record<ModType, string> = {
   Wheels: "Disc3",
@@ -38,6 +37,11 @@ function rarityFactors(score: number, hp: number, year: number, seed: string) {
     { name: "Performance tier", value: Math.min(100, Math.round((hp / 900) * 100)) },
     { name: "Historical significance", value: Math.min(100, age > 25 ? 60 + age : Math.round(age * 1.5 + 10)) },
   ];
+}
+
+// Pre-render a static page for every vehicle (required for `output: export`).
+export function generateStaticParams() {
+  return getVehicleIds().map((id) => ({ id }));
 }
 
 export default async function VehiclePage({ params }: { params: Promise<{ id: string }> }) {

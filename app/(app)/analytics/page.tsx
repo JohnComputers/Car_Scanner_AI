@@ -20,7 +20,6 @@ import {
 } from "@/lib/data";
 import type { NameCount, TimePoint } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
 
 export default function AnalyticsPage() {
   const scanG = scanGrowth(60);
